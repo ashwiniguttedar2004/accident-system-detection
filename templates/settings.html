@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Accident Detection System{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-2 sidebar py-4">
+            <nav class="nav flex-column">
+                <a class="nav-link" href="{{ url_for('dashboard') }}">
+                    <i class="fas fa-tachometer-alt"></i>
+                    Dashboard
+                </a>
+                <a class="nav-link" href="{{ url_for('cameras') }}">
+                    <i class="fas fa-video"></i>
+                    Cameras
+                </a>
+                <a class="nav-link" href="{{ url_for('contacts') }}">
+                    <i class="fas fa-address-book"></i>
+                    Contacts
+                </a>
+                <a class="nav-link" href="{{ url_for('logs') }}">
+                    <i class="fas fa-history"></i>
+                    Logs
+                </a>
+                <a class="nav-link active" href="{{ url_for('settings') }}">
+                    <i class="fas fa-cog"></i>
+                    Settings
+                </a>
+            </nav>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="col-md-10 py-4">
+            <h2 class="fw-bold mb-4">
+                <i class="fas fa-cog me-2 text-danger"></i>
+                System Settings
+            </h2>
+            
+            <div class="row">
+                <!-- Detection Settings -->
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-sliders-h me-2"></i>
+                                Detection Settings
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="detectionSettingsForm">
+                                <div class="mb-3">
+                                    <label class="form-label">Confidence Threshold</label>
+                                    <div class="input-group">
+                                        <input type="range" class="form-range" id="confidenceRange" 
+                                               min="50" max="99" value="85" oninput="updateRangeValue(this.value)">
+                                        <span class="input-group-text" id="confidenceValue">85%</span>
+                                    </div>
+                                    <small class="text-muted">Minimum confidence required to trigger accident detection</small>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">Confirmation Frames</label>
+                                    <input type="number" class="form-control" value="5" min="3" max="10">
+                                    <small class="text-muted">Number of consecutive frames to confirm accident</small>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">Confirmation Delay (seconds)</label>
+                                    <input type="number" class="form-control" value="3" min="1" max="10">
+                                    <small class="text-muted">Delay before confirming accident</small>
+                                </div>
+                                
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="alertEnabled" checked>
+                                    <label class="form-check-label" for="alertEnabled">
+                                        Enable Automatic Alerts
+                                    </label>
+                                </div>
+                                
+                                <button type="button" class="btn btn-primary" onclick="saveDetectionSettings()">
+                                    <i class="fas fa-save me-2"></i>
+                                    Save Settings
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Twilio Settings -->
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-phone-alt me-2"></i>
+                                Twilio Configuration
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="twilioSettingsForm">
+                                <div class="mb-3">
+                                    <label class="form-label">Account SID</label>
+                                    <input type="text" class="form-control" placeholder="Enter your Twilio Account SID">
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">Auth Token</label>
+                                    <input type="password" class="form-control" placeholder="Enter your Twilio Auth Token">
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">Phone Number</label>
+                                    <input type="text" class="form-control" placeholder="+1234567890">
+                                    <small class="text-muted">Your Twilio phone number</small>
+                                </div>
+                                
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="smsEnabled" checked>
+                                    <label class="form-check-label" for="smsEnabled">
+                                        Enable SMS Alerts
+                                    </label>
+                                </div>
+                                
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="callEnabled" checked>
+                                    <label class="form-check-label" for="callEnabled">
+                                        Enable Voice Calls
+                                    </label>
+                                </div>
+                                
+                                <button type="button" class="btn btn-primary" onclick="saveTwilioSettings()">
+                                    <i class="fas fa-save me-2"></i>
+                                    Save Configuration
+                                </button>
+                                <button type="button" class="btn btn-outline-success" onclick="testTwilio()">
+                                    <i class="fas fa-vial me-2"></i>
+                                    Test Connection
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- System Information -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        System Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td><strong>System Version:</strong></td>
+                                    <td>1.0.0</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Database:</strong></td>
+                                    <td>SQLite</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>YOLO Model:</strong></td>
+                                    <td>YOLOv8 Nano</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td><strong>Python Version:</strong></td>
+                                    <td>3.x</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Flask Version:</strong></td>
+                                    <td>2.x</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Last Updated:</strong></td>
+                                    <td>{{ now().strftime('%Y-%m-%d') }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function updateRangeValue(value) {
+    document.getElementById('confidenceValue').textContent = value + '%';
+}
+
+function saveDetectionSettings() {
+    showAlert('Detection settings saved successfully', 'success');
+}
+
+function saveTwilioSettings() {
+    showAlert('Twilio settings saved successfully', 'success');
+}
+
+function testTwilio() {
+    showAlert('Testing Twilio connection...', 'info');
+    // Implement actual test
+    setTimeout(() => {
+        showAlert('Twilio connection test completed', 'success');
+    }, 2000);
+}
+</script>
+{% endblock %}

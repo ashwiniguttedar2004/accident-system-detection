@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Accident Logs - Accident Detection System{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-2 sidebar py-4">
+            <nav class="nav flex-column">
+                <a class="nav-link" href="{{ url_for('dashboard') }}">
+                    <i class="fas fa-tachometer-alt"></i>
+                    Dashboard
+                </a>
+                <a class="nav-link" href="{{ url_for('cameras') }}">
+                    <i class="fas fa-video"></i>
+                    Cameras
+                </a>
+                <a class="nav-link" href="{{ url_for('contacts') }}">
+                    <i class="fas fa-address-book"></i>
+                    Contacts
+                </a>
+                <a class="nav-link active" href="{{ url_for('logs') }}">
+                    <i class="fas fa-history"></i>
+                    Logs
+                </a>
+                <a class="nav-link" href="{{ url_for('settings') }}">
+                    <i class="fas fa-cog"></i>
+                    Settings
+                </a>
+            </nav>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="col-md-10 py-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 class="fw-bold">
+                    <i class="fas fa-history me-2 text-danger"></i>
+                    Accident Logs
+                </h2>
+                <div>
+                    <button class="btn btn-outline-primary" onclick="exportLogs()">
+                        <i class="fas fa-download me-2"></i>
+                        Export
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Logs Table -->
+            <div class="card">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date & Time</th>
+                                    <th>Location</th>
+                                    <th>Severity</th>
+                                    <th>Confidence</th>
+                                    <th>Vehicles</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for accident in accidents.items %}
+                                <tr>
+                                    <td>#{{ accident.id }}</td>
+                                    <td>{{ accident.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                    <td>{{ accident.camera.location if accident.camera else 'Unknown' }}</td>
+                                    <td>
+                                        <span class="status-badge severity-{{ accident.severity }}">
+                                            {{ accident.severity }}
+                                        </span>
+                                    </td>
+                                    <td>{{ "%.1f"|format(accident.confidence * 100) }}%</td>
+                                    <td>{{ accident.vehicle_count }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if accident.status == 'RESOLVED' else 'warning' if accident.status == 'CONFIRMED' else 'secondary' }}">
+                                            {{ accident.status }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary me-1" onclick="viewDetails({{ accident.id }})">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        {% if accident.image_path %}
+                                        <a href="/{{ accident.image_path }}" target="_blank" class="btn btn-sm btn-outline-info">
+                                            <i class="fas fa-image"></i>
+                                        </a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-5">
+                                        <i class="fas fa-inbox fa-3x mb-3"></i>
+                                        <h5>No accident logs found</h5>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Pagination -->
+                {% if accidents.pages > 1 %}
+                <div class="card-footer">
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-center mb-0">
+                            {% if accidents.has_prev %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('logs', page=accidents.prev_num) }}">Previous</a>
+                            </li>
+                            {% endif %}
+                            
+                            {% for page_num in accidents.iter_pages() %}
+                                {% if page_num %}
+                                    {% if page_num == accidents.page %}
+                                    <li class="page-item active">
+                                        <span class="page-link">{{ page_num }}</span>
+                                    </li>
+                                    {% else %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="{{ url_for('logs', page=page_num) }}">{{ page_num }}</a>
+                                    </li>
+                                    {% endif %}
+                                {% else %}
+                                <li class="page-item disabled">
+                                    <span class="page-link">...</span>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if accidents.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('logs', page=accidents.next_num) }}">Next</a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Statistics Cards -->
+            <div class="row mt-4">
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body text-center">
+                            <h3 class="mb-0">{{ accidents.total }}</h3>
+                            <small>Total Accidents</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function viewDetails(accidentId) {
+    // Implement view details modal
+    showAlert('Details view coming soon', 'info');
+}
+
+function exportLogs() {
+    showAlert('Export functionality coming soon', 'info');
+}
+</script>
+{% endblock %}
