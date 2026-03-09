@@ -5,13 +5,26 @@ Main Flask Application
 
 import os
 import sys
-import cv2
-import numpy as np
 from datetime import datetime, timedelta
 from flask import Flask, render_template, request, jsonify, Response, session, redirect, url_for, flash
-from flask_socketio import SocketIO, emit
 from flask_cors import CORS
 from functools import wraps
+
+# Optional imports for Vercel compatibility
+try:
+    import cv2
+    import numpy as np
+    CV_AVAILABLE = True
+except ImportError:
+    CV_AVAILABLE = False
+    print("Warning: OpenCV not available. Video processing disabled.")
+
+try:
+    from flask_socketio import SocketIO, emit
+    SOCKETIO_AVAILABLE = True
+except ImportError:
+    SOCKETIO_AVAILABLE = False
+    print("Warning: Flask-SocketIO not available. Real-time updates disabled.")
 
 # Load environment variables from .env file
 try:
@@ -34,8 +47,15 @@ from config import (
 # Import database models
 from database.models import db, User, CCTVCamera, EmergencyContact, AccidentLog, AlertHistory, DetectionConfig
 
-# Import accident detection
-from models.accident_detector import AccidentDetector, VideoProcessor
+# Import accident detection (optional for Vercel)
+try:
+    from models.accident_detector import AccidentDetector, VideoProcessor
+    DETECTOR_AVAILABLE = True
+except ImportError:
+    DETECTOR_AVAILABLE = False
+    AccidentDetector = None
+    VideoProcessor = None
+    print("Warning: Accident detector not available. Using mock mode.")
 
 # Import alert service
 from alerts.twilio_service import TwilioService, AlertManager
@@ -55,7 +75,12 @@ app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=24)
 # Initialize extensions
 db.init_app(app)
 CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*")
+
+# Initialize SocketIO only if available
+if SOCKETIO_AVAILABLE:
+    socketio = SocketIO(app, cors_allowed_origins="*")
+else:
+    socketio = None
 
 # Initialize services
 twilio_service = TwilioService(
@@ -97,11 +122,12 @@ def handle_accident_detected(detection_result, frame):
                 print("Camera not found")
                 return
             
-            # Save accident image
+            # Save accident image (if CV available)
             timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
             image_filename = f"accident_{current_camera_id}_{timestamp}.jpg"
             image_path = os.path.join(UPLOAD_FOLDER, image_filename)
-            cv2.imwrite(image_path, frame)
+            if CV_AVAILABLE and frame is not None:
+                cv2.imwrite(image_path, frame)
             
             # Create accident log
             accident = AccidentLog(
@@ -138,18 +164,19 @@ def handle_accident_detected(detection_result, frame):
                 image_url
             )
             
-            # Emit WebSocket event
-            socketio.emit('accident_alert', {
-                'accident_id': accident.id,
-                'camera_id': current_camera_id,
-                'camera_name': camera.name,
-                'location': camera.location,
-                'severity': detection_result['severity'],
-                'confidence': detection_result['confidence'],
-                'timestamp': datetime.now().isoformat(),
-                'image_path': image_filename,
-                'alerts_sent': len(results)
-            })
+            # Emit WebSocket event (if available)
+            if socketio:
+                socketio.emit('accident_alert', {
+                    'accident_id': accident.id,
+                    'camera_id': current_camera_id,
+                    'camera_name': camera.name,
+                    'location': camera.location,
+                    'severity': detection_result['severity'],
+                    'confidence': detection_result['confidence'],
+                    'timestamp': datetime.now().isoformat(),
+                    'image_path': image_filename,
+                    'alerts_sent': len(results)
+                })
             
             print(f"Accident logged and alerts sent. ID: {accident.id}")
             
@@ -373,6 +400,13 @@ def start_detection():
     """Start accident detection on camera"""
     global accident_detector, video_processor, current_camera_id
     
+    # Check if detector is available
+    if not DETECTOR_AVAILABLE:
+        return jsonify({
+            'status': 'error',
+            'message': 'Accident detection not available in serverless mode. Deploy on a VPS for full functionality.'
+        }), 503
+    
     data = request.json
     camera_id = data.get('camera_id')
     
@@ -499,7 +533,7 @@ def generate_frames():
     global video_processor
     
     while True:
-        if video_processor and video_processor.current_frame is not None:
+        if video_processor and video_processor.current_frame is not None and CV_AVAILABLE:
             ret, buffer = cv2.imencode('.jpg', video_processor.current_frame)
             if ret:
                 frame = buffer.tobytes()
@@ -511,23 +545,25 @@ def generate_frames():
 @login_required
 def video_feed():
     """Video streaming route"""
+    if not CV_AVAILABLE:
+        return jsonify({'error': 'Video streaming not available in serverless mode'}), 503
     return Response(generate_frames(),
                    mimetype='multipart/x-mixed-replace; boundary=frame')
 
 
 # ==================== WebSocket Events ====================
 
-@socketio.on('connect')
-def handle_connect():
-    """Handle client connection"""
-    print('Client connected')
-    emit('connected', {'status': 'connected'})
+if SOCKETIO_AVAILABLE:
+    @socketio.on('connect')
+    def handle_connect():
+        """Handle client connection"""
+        print('Client connected')
+        emit('connected', {'status': 'connected'})
 
-
-@socketio.on('disconnect')
-def handle_disconnect():
-    """Handle client disconnection"""
-    print('Client disconnected')
+    @socketio.on('disconnect')
+    def handle_disconnect():
+        """Handle client disconnection"""
+        print('Client disconnected')
 
 
 # ==================== Error Handlers ====================
@@ -545,13 +581,16 @@ def internal_error(error):
 
 # ==================== Main ====================
 
+# Create database tables on startup (for Vercel)
+with app.app_context():
+    db.create_all()
+    print("Database initialized")
+
 if __name__ == '__main__':
-    # Create database tables
-    with app.app_context():
-        db.create_all()
-        print("Database initialized")
-    
     print("Starting Accident Detection System...")
     print(f"Twilio configured: {twilio_service.is_configured()}")
     
-    socketio.run(app, host='0.0.0.0', port=3000, debug=False)
+    if SOCKETIO_AVAILABLE:
+        socketio.run(app, host='0.0.0.0', port=3000, debug=False)
+    else:
+        app.run(host='0.0.0.0', port=3000, debug=False)
